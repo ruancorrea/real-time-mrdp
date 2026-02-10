@@ -28,12 +28,12 @@ def loadingPoints(instances):
 
 def get_instances(path, number_instance=0):
     paths = ["/al-0", "/al-1", "/al-2"]
+    paths = ["/al-0"]
     origins = []
     points = []
     instances = []
     for p in paths:
       path_config = path + p
-      print(path)
       train_instances = loadingData(path_config)
       instances.append(train_instances[number_instance])
       origins.append(train_instances[number_instance].origin)

@@ -1,9 +1,5 @@
-from service.clustering.ckmeans import capacitated_kmeans
-from service.metaheuristics.brkga import brkga_for_routing_with_depot
-from service.distances import get_distance_matrix, get_time_matrix
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from service.structures import Event
-from collections import defaultdict
 import numpy as np
 
 import time
@@ -27,14 +23,15 @@ class System:
         config: SimulationConfig,
         vehicles: list[Vehicle],
         depot_origin: np.array,
-        dispatch_delay_buffer_minutes: int = 5
+        dispatch_delay_buffer_minutes: int = 5,
+        avg_speed_kmh: int = 50
     ):
         self.simulation_time = None
-        self.event_queue: list = []
+        self.event_queue: list[Event] = []
         self.active_deliveries: Dict[str, Delivery] = {}
         self.vehicles: Dict[int, Vehicle] = {v.id: v for v in vehicles}
         self.depot_origin = depot_origin
-        self.avg_speed_kmh = 50
+        self.avg_speed_kmh = avg_speed_kmh
         self.dispatch_delay_buffer = timedelta(minutes=dispatch_delay_buffer_minutes)
         self.monitor = Monitor()
         self.config = config
@@ -125,7 +122,11 @@ class System:
         # Removemos a lógica de liberar o veículo daqui, pois agora é um evento separado.
         print(f"[{self.simulation_time.strftime('%H:%M')}] ENTREGA: Pedido {delivery.id} entregue.")
         delivery.status = OrderStatus.DELIVERED
-        self.monitor.total_deliveries_completed += 1
+
+        if delivery.assigned_vehicle_id is not None:
+            self.monitor.deliveries_per_vehicle[delivery.assigned_vehicle_id] = \
+                self.monitor.deliveries_per_vehicle.get(delivery.assigned_vehicle_id, 0) + 1
+        
         return {
             "type": "delivery_completed",
             "data": {
@@ -244,7 +245,7 @@ class System:
             )
             # 3. STAGE 2: ROUTING
             asap_routes_details = self.routing_strategy.generate_routes(
-                deliveries_by_vehicle, self.depot_origin, self.avg_speed_kmh
+                deliveries_by_vehicle, available_vehicles, self.depot_origin, self.avg_speed_kmh
             )
 
         # 4. PROCESS RESULTS & UPDATE STATE (Permanece no System)
@@ -293,6 +294,9 @@ class System:
 
                 delivery.status = OrderStatus.DISPATCHED
                 delivery.assigned_vehicle_id = vehicle.id
+
+                delivery.dispatch_time = jit_eval_dt['start_datetime']
+                delivery.completion_time = expected_delivery_time
 
                 self._schedule_event(EventType.EXPECTED_DELIVERY, expected_delivery_time, delivery.id)
 

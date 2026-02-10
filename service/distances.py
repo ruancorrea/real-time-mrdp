@@ -41,7 +41,7 @@ def get_distance_matrix(points: np.ndarray = None, batch: list = None, metric: s
         dist_matrix = np.zeros((num_points, num_points))
         # Criar objetos Point para usar a função haversine_distance
         point_objects = [Point(lat=p[0], lng=p[1]) for p in points]
-        
+
         for i in range(num_points):
             for j in range(i, num_points):
                 if i == j:
@@ -50,7 +50,7 @@ def get_distance_matrix(points: np.ndarray = None, batch: list = None, metric: s
                 dist_matrix[i, j] = distance
                 dist_matrix[j, i] = distance
         return dist_matrix
-    
+
     # Comportamento antigo para outras métricas (ex: euclidean)
     return cdist(points, points, metric=metric) * 100
 

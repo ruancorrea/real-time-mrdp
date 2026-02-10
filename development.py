@@ -27,25 +27,29 @@ else:
 
 if __name__ == "__main__":
     path_eval = './data/dev'
+    path_eval = './willy_instances'
     path_train = './data/train'
     data_base: str = '01/01/2025'
-    hours: int = 18
+    hours: int = 9
     minutes: int = 0
-    number_instance = 2
+    number_instance = 0
     instances = Instances.get_instances(path_eval, number_instance=number_instance)
     all_deliveries_by_time = Instances.process_instances(instances[:1], data_base, hours, minutes, tzinfo=SIMULATION_TZ)
     origin = np.array([-35.739118, -9.618276])
 
     simulation_start_time = Instances.get_initial_time(data_base, hours, minutes, tzinfo=SIMULATION_TZ)
-    simulation_end_time = simulation_start_time + timedelta(hours=9)
+    simulation_end_time = simulation_start_time + timedelta(hours=24)
     simulation_time = simulation_start_time
 
     print(f"Iniciando simulação de {simulation_start_time} até {simulation_end_time}")
     delivery_for_time = Instances.get_delivery_for_time(all_deliveries_by_time[0])
 
     vehicles = [
-        Vehicle(id=1, capacity=90),
-        Vehicle(id=2, capacity=90),
+        Vehicle(id=1, capacity=50),
+        Vehicle(id=2, capacity=50),
+        Vehicle(id=3, capacity=50),
+        Vehicle(id=4, capacity=50),
+        Vehicle(id=5, capacity=50),
     ]
 
     incoming_deliveries_schedule = defaultdict(list)
@@ -54,6 +58,7 @@ if __name__ == "__main__":
        if delivery.timestamp_dt > simulation_end_time:
             break
        incoming_deliveries_schedule[delivery.timestamp_dt].append(delivery)
+
     config = SimulationConfig(
         clustering_algo=ClusteringAlgorithm.CKMEANS,
         routing_algo=RoutingAlgorithm.BRKGA
@@ -72,7 +77,7 @@ if __name__ == "__main__":
 
     #config = SimulationConfig(hybrid_algo=HybridAlgorithm.BRKGA_HYBRID)
 
-    config = SimulationConfig(hybrid_algo=HybridAlgorithm.MANUAL)
+    #config = SimulationConfig(hybrid_algo=HybridAlgorithm.MANUAL)
 
     # --- Execução ---
     system = System(
@@ -93,3 +98,5 @@ if __name__ == "__main__":
     else:
         print("Resultado: O nível de serviço parece aceitável.")
     print("==================================================================")
+
+    print('all_deliveries_by_time', len(all_deliveries_by_time[0]))

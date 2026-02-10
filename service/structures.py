@@ -144,6 +144,15 @@ class Vehicle:
     current_route: list = field(default_factory=list) # Lista de IDs de Delivery
     route_end_time: Optional[datetime] = None # Quando o veículo volta a ficar IDLE
 
+    def copy(self):
+        return Vehicle(
+            id=self.id,
+            capacity=self.capacity,
+            status=self.status,
+            current_route=self.current_route.copy(),
+            route_end_time=self.route_end_time
+        )
+
 _event_counter = 0
 def get_next_event_id():
     global _event_counter; _event_counter += 1; return _event_counter

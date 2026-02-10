@@ -13,9 +13,10 @@ from service.helpers import (
 def cheapest_insertion_heuristic(
     deliveries: List[Delivery],
     depot_origin: np.array,
-    avg_speed_kmh: int
+    avg_speed_kmh: int,
+    **kwargs
 ) -> Dict[str, Any]:
-    """
+    '''
     Implementa a heurística de Inserção Mais Barata para criar uma rota para um veículo.
 
     A lógica é a seguinte:
@@ -29,14 +30,14 @@ def cheapest_insertion_heuristic(
     6.  Calcula os tempos de chegada, penalidades e outros detalhes para retornar um dicionário compatível com o sistema.
 
     Retorna um dicionário com os detalhes da rota.
-    """
+    '''
     if not deliveries:
         return {}
 
     # PADRÃO BRKGA: O depósito é o índice 0. As entregas são 1, 2, ..., n.
     # O node_map do System é {0: entrega_A, 1: entrega_B}.
     # Nosso node_map interno precisa ser {1: entrega_A, 2: entrega_B} para mapear para a matriz de tempo.
-    node_map = {i: d for i, d in enumerate(deliveries)}
+    node_map = {i + 1: d for i, d in enumerate(deliveries)}
     num_deliveries = len(deliveries)
     depot_idx = 0
 
@@ -53,12 +54,12 @@ def cheapest_insertion_heuristic(
     # 1. Encontra a entrega mais próxima do depósito para iniciar a rota
     # Na matriz, as entregas estão nos índices 1 em diante.
     times_from_depot = time_matrix[depot_idx][1:]
-    first_node_idx_in_deliveries = np.argmin(times_from_depot) # Este é o índice 0, 1, 2... da lista original
+    first_node_idx_in_deliveries = int(np.argmin(times_from_depot) + 1)
 
     # 2. Inicializa a rota e a lista de não visitados
-    # A rota deve conter os índices da lista original de entregas (0 a n-1)
+    # A rota deve conter os índices da matriz (1 a n)
     current_route = [first_node_idx_in_deliveries]
-    unvisited_nodes = list(range(num_deliveries))
+    unvisited_nodes = list(range(1, num_deliveries + 1))
     unvisited_nodes.remove(first_node_idx_in_deliveries)
 
     # 3. Loop principal de inserção
@@ -69,12 +70,11 @@ def cheapest_insertion_heuristic(
 
         # Para cada nó não visitado, encontre o melhor lugar para inseri-lo
         for node_to_insert in unvisited_nodes:
-            # node_to_insert é o índice 0..n-1. Na matriz de tempo, seu índice é node_to_insert + 1.
-            matrix_idx_to_insert = node_to_insert + 1
+            # node_to_insert já é o índice da matriz (1..n)
+            matrix_idx_to_insert = node_to_insert
 
             # Estende a rota com o depósito no início e no fim para cálculo
-            # Os índices na rota precisam ser convertidos para índices da matriz (+1)
-            tour_with_depot_matrix_indices = [depot_idx] + [node + 1 for node in current_route] + [depot_idx]
+            tour_with_depot_matrix_indices = [depot_idx] + current_route + [depot_idx]
 
             for i in range(len(tour_with_depot_matrix_indices) - 1):
                 u = tour_with_depot_matrix_indices[i]
@@ -86,7 +86,12 @@ def cheapest_insertion_heuristic(
                 if cost < best_insertion_cost:
                     best_insertion_cost = cost
                     best_node_to_insert = node_to_insert
-                    best_position = i + 1 # Posição na rota *sem* o depósito
+                    best_position = i
+
+        if best_node_to_insert == -1:
+            # Fallback: Se não encontrou posição ideal, insere o primeiro nó restante no final
+            best_node_to_insert = unvisited_nodes[0]
+            best_position = len(current_route)
 
         # Insere o melhor nó na melhor posição
         current_route.insert(best_position, best_node_to_insert)
@@ -94,34 +99,31 @@ def cheapest_insertion_heuristic(
 
     # --- Formatação da Saída para o Sistema ---
 
-    try:
-        # Prepara os dados para a função de avaliação (a mesma usada pelo BRKGA)
-        # P_min e T_min devem ser indexados por 0..n-1, que é o que o node_map faz.
-        P_dt_map = {i: d.preparation_dt for i, d in node_map.items()}
-        T_dt_map = {i: d.time_dt for i, d in node_map.items()}
-        P_min, T_min, ref_ts = datetimes_map_to_minutes(P_dt_map, T_dt_map)
+    # Prepara os dados para a função de avaliação (a mesma usada pelo BRKGA)
+    # P_min e T_min devem ser indexados por 1..n, que é o que o node_map faz.
+    P_dt_map = {i: d.preparation_dt for i, d in node_map.items()}
+    T_dt_map = {i: d.time_dt for i, d in node_map.items()}
+    P_min, T_min, ref_ts = datetimes_map_to_minutes(P_dt_map, T_dt_map)
 
-        # A função evaluate_sequence espera que os índices da rota (current_route)
-        # correspondam aos índices de P_min e T_min (0..n-1).
-        # No entanto, ela usa o depot_index para acessar a time_matrix, que agora está correta.
-        eval_result = evaluate_sequence(current_route, time_matrix, P_min, T_min, depot_index=depot_idx)
+    # A função evaluate_sequence espera que os índices da rota (current_route)
+    # correspondam aos índices de P_min e T_min (0..n-1).
+    # No entanto, ela usa o depot_index para acessar a time_matrix, que agora está correta.
+    eval_result = evaluate_sequence(current_route, time_matrix, P_min, T_min, depot_index=depot_idx)
 
-        # Converte os tempos em minutos de volta para datetimes
-        start_datetime = minutes_to_datetime(eval_result["start_time"], ref_ts)
-        return_datetime = start_datetime + timedelta(minutes=eval_result["total_route_time"])
-        arrival_datetimes = [minutes_to_datetime(t, ref_ts) for t in eval_result["arrival_times"]]
-        arrivals_map = {node: arrival_datetimes[i] for i, node in enumerate(current_route)}
+    # Converte os tempos em minutos de volta para datetimes
+    start_datetime = minutes_to_datetime(eval_result["start_time"], ref_ts)
+    return_datetime = start_datetime + timedelta(minutes=eval_result["total_route_time"])
+    arrival_datetimes = [minutes_to_datetime(t, ref_ts) for t in eval_result["arrival_times"]]
+    arrivals_map = {node: arrival_datetimes[i] for i, node in enumerate(current_route)}
 
-        # Monta o dicionário de retorno final
-        route_details = {
-            "sequence": current_route,
-            "total_penalty": eval_result["total_penalty"],
-            "total_route_time": eval_result["total_route_time"],
-            "start_datetime": start_datetime,
-            "return_depot": return_datetime,
-            "arrivals_map": arrivals_map,
-        }
-        return route_details
-    except Exception as e:
-        print(f"  -> ERRO na heurística de inserção: Não foi possível gerar rota. Detalhes: {e}")
-        return {}
+    # Monta o dicionário de retorno final
+    route_details = {
+        "sequence": current_route,
+        "total_penalty": eval_result["total_penalty"],
+        "total_route_time": eval_result["total_route_time"],
+        "start_datetime": start_datetime,
+        "return_depot": return_datetime,
+        "arrivals_map": arrivals_map,
+        "node_map": node_map,
+    }
+    return route_details

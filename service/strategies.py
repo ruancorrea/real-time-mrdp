@@ -24,6 +24,7 @@ class RoutingStrategy(ABC):
     def generate_routes(
         self,
         deliveries_by_vehicle: Dict[int, List[Delivery]],
+        vehicles: List[Vehicle],
         depot_origin: np.array,
         avg_speed_kmh: int
     ) -> Dict[int, Dict[str, Any]]:
@@ -112,6 +113,7 @@ class BRKGARouting(RoutingStrategy):
     def generate_routes(
         self,
         deliveries_by_vehicle: Dict[int, List[Delivery]],
+        vehicles: List[Vehicle],
         depot_origin: np.array,
         avg_speed_kmh: int
     ) -> Dict[int, Dict[str, Any]]:
@@ -151,21 +153,36 @@ class BRKGARouting(RoutingStrategy):
 class GreedyRouting(RoutingStrategy):
     def generate_routes(
         self,
-        deliveries_by_vehicle:
-        Dict[int, List[Delivery]],
+        deliveries_by_vehicle: Dict[int, List[Delivery]],
+        vehicles: List[Vehicle],
         depot_origin: np.array,
         avg_speed_kmh: int
     ) -> Dict[int, Dict[str, Any]]:
         print("  -> Usando Estratégia de Roteirização: Greedy (Cheapest Insertion)")
         routes_details = {}
+        vehicles_map = {v.id: v for v in vehicles}
+
         for vehicle_id, deliveries in deliveries_by_vehicle.items():
             if not deliveries: continue
-            route_details = cheapest_insertion_heuristic(deliveries, depot_origin, avg_speed_kmh)
-            if route_details:
-                # O `cheapest_insertion_heuristic` não retorna o node_map, então criamos aqui.
-                # O `node_map` da heurística é {0: entrega_A, 1: entrega_B, ...}
-                route_details["node_map"] = {i: d for i, d in enumerate(deliveries)}
+            
+            vehicle = vehicles_map.get(vehicle_id)
+            if not vehicle:
+                print(f"  -> ERRO: Veículo com ID {vehicle_id} não encontrado.")
+                continue
+
+            route_details = cheapest_insertion_heuristic(
+                deliveries,
+                depot_origin,
+                avg_speed_kmh,
+                vehicle_capacity=vehicle.capacity
+            )
             routes_details[vehicle_id] = route_details
+            
+            # Opcional: Lidar com 'unvisited_nodes' retornados pela heurística
+            unvisited = route_details.get("unvisited_nodes", [])
+            if unvisited:
+                print(f"  -> AVISO: {len(unvisited)} entregas não couberam no veículo {vehicle_id} e não foram roteirizadas.")
+
 
         return routes_details
 

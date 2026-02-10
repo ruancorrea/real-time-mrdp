@@ -195,15 +195,12 @@ def brkga_for_routing_with_depot(node_ids, travel_time,
     seq, ev = two_opt(best_seq, lambda s: eval_seq_wrapper(s))
     seq, ev = or_opt(seq, 3, lambda s: eval_seq_wrapper(s))
     seq, ev = relocate(seq, lambda s: eval_seq_wrapper(s))
-    # build datetimes output: arrival datetime per order and start datetime
     arrival_datetimes = [minutes_to_datetime(x, ref_ts, assume_tz_name) for x in ev["arrival_times"]]
     start_datetime = minutes_to_datetime(ev["start_time"], ref_ts, assume_tz_name)
-    # map node -> arrival datetime and penalty
     arrivals_map = {node: arrival_datetimes[i] for i, node in enumerate(seq)}
     penalties_map = {node: ev["penalties"][i] for i, node in enumerate(seq)}
     return_time = start_datetime + timedelta(minutes=ev["total_route_time"])
 
-    # return: sequence order, ev (minutes), and ev_dt with datetimes & maps
     ev_with_dt = deepcopy(ev)
     ev_with_dt.update({
         "arrival_datetimes": arrival_datetimes,
@@ -216,13 +213,9 @@ def brkga_for_routing_with_depot(node_ids, travel_time,
     return seq, ev, ev_with_dt
 
 def apply(data: list, origin: np.array, average_speed_kmh: int=50):
-    #points = np.array([[b.point.lat, b.point.lng] for b in data])
     points = [[b.point.lat, b.point.lng] for b in data]
     points = np.array([origin] + points)
-    #weights = np.array([b.size for b in data])
-    #preparations = np.array([b.preparation_dt for b in data])
     preparations = {idx: b.preparation_dt for idx, b in enumerate(data)}
-    #times = np.array([b.time_dt for b in data])
     times = {idx: b.time_dt for idx, b in enumerate(data)}
     distance_matrix = get_distance_matrix(points)
     travel_time = get_time_matrix(distance_matrix, average_speed_kmh=average_speed_kmh)

@@ -47,7 +47,7 @@ def adjust_capacity(current_capacity, beta):
         return current_capacity * beta, beta+0.1
     return current_capacity, beta
 
-def capacitated_kmeans(X, weights, n_clusters, total_capacity, max_iters=20, tol=1e-4, beta=0.7):
+def capacitated_kmeans(X, weights, n_clusters, total_capacity, max_iters=20, tol=1e-5, beta=0.7):
     capacity, beta = adjust_capacity(total_capacity, beta)
     km = KMeans(n_clusters=n_clusters, init="k-means++", n_init=10, random_state=0).fit(X)
     centers = km.cluster_centers_
@@ -67,6 +67,10 @@ def capacitated_kmeans(X, weights, n_clusters, total_capacity, max_iters=20, tol
                 new_centers[j] = np.average(X[idx], axis=0, weights=w)
 
         shift = np.linalg.norm(new_centers - centers)
+
+        #total_cost = sum(dist[i, assign[i]] for i in range(len(X)))
+        #print(f"[CKMeans] Iter {iteration}: Total Distance Cost = {total_cost:.10f}, tol: {tol:.10f}, shift: {shift:.10f}")
+
         centers = new_centers
         if shift < tol:
             break

@@ -10,17 +10,16 @@ def sequential_assignment_heuristic(
     vehicles: List[Vehicle],
     depot_origin: np.array
 ) -> Dict[int, List[Delivery]]:
-    """
+    '''
     Implementa uma heurística de atribuição sequencial (gulosa) para clusterizar entregas.
 
-    A lógica é a seguinte:
     1. Ordena as entregas pela distância decrescente em relação ao depósito.
     2. Itera sobre cada entrega ordenada.
     3. Atribui a entrega ao primeiro veículo na lista que tem capacidade restante suficiente.
     4. Se nenhuma entrega puder ser atribuída, ela é ignorada nesta rodada.
 
     Retorna um dicionário mapeando o ID do veículo para a lista de entregas atribuídas.
-    """
+    '''
     if not deliveries or not vehicles:
         return {}
 
@@ -40,6 +39,6 @@ def sequential_assignment_heuristic(
             if remaining_capacities[vehicle.id] >= delivery.size:
                 assignments[vehicle.id].append(delivery)
                 remaining_capacities[vehicle.id] -= delivery.size
-                break  # Passa para a próxima entrega
+                break
 
     return dict(assignments)

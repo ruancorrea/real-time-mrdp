@@ -1,12 +1,18 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Dict
 
 @dataclass
 class Monitor:
     total_deliveries_created: int = 0
-    total_deliveries_completed: int = 0
     total_deliveries_late: int = 0
     total_penalty_incurred: int = 0
     total_route_time_minutes: float = 0.0
+    deliveries_per_vehicle: Dict[int, int] = field(default_factory=dict)
+
+    @property
+    def total_deliveries_completed(self) -> int:
+        """Calcula o total de entregas concluídas a partir do dicionário por veículo."""
+        return sum(self.deliveries_per_vehicle.values())
 
     def get_average_penalty_per_delivery(self) -> float:
         if self.total_deliveries_completed == 0:
@@ -23,4 +29,10 @@ class Monitor:
         print(f"  Penalidade Total Acumulada: {self.total_penalty_incurred}")
         print(f"  Penalidade Média por Entrega: {self.get_average_penalty_per_delivery():.2f}")
         print(f"  Tempo Total em Rota (min):  {self.total_route_time_minutes:.2f}")
+        print("\n--- Entregas por Veículo ---")
+        if not self.deliveries_per_vehicle:
+            print("  Nenhuma entrega atribuída aos veículos.")
+        else:
+            for vehicle_id, count in self.deliveries_per_vehicle.items():
+                print(f"  Veículo {vehicle_id}: {count} entregas")
         print("--------------------------------------------------\n")
